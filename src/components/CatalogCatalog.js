@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { PRODUCTS } from "@/data/products";
+import { fetchProductsAction } from "@/actions/products";
 import { useWishlist } from "@/context/WishlistContext";
 
 const SORT_OPTIONS = [
@@ -13,6 +13,10 @@ const SORT_OPTIONS = [
   { label: "Price: High–Low", value: "price_desc" },
 ];
 
+const CATEGORIES = ["All", "earrings", "rings", "bangles", "chains", "pendants", "necklaces"];
+const KARATS = ["All", "14KT", "18KT", "22KT", "24KT"];
+const OCCASIONS = ["All", "Daily Wear", "Festive Glow", "Bridal Wear", "Elevated Essentials"];
+
 export default function CatalogCatalog({
   selectedKarat,
   setSelectedKarat,
@@ -21,6 +25,7 @@ export default function CatalogCatalog({
   selectedCategory,
   setSelectedCategory,
   searchInput,
+  initialProducts = [],
 }) {
   const router = useRouter();
   const { toggleWishlist, isWishlisted } = useWishlist();
@@ -29,57 +34,40 @@ export default function CatalogCatalog({
   const [priceRange, setPriceRange] = useState(600000);
   const [sortBy, setSortBy] = useState("featured");
   const [isLoading, setIsLoading] = useState(false);
+  const [products, setProducts] = useState(initialProducts);
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
-  const categoriesList = ["All", "earrings", "rings", "bangles", "chains", "pendants", "necklaces"];
-  const karatList = ["All", "14KT", "18KT", "22KT", "24KT"];
-  const occasionList = ["All", "Daily Wear", "Festive Glow", "Bridal Wear", "Elevated Essentials"];
-
-  // Simulated skeleton on filter change
+  // Fetch products via Server Action on filter change
   useEffect(() => {
+    let isMounted = true;
     setIsLoading(true);
-    const t = setTimeout(() => setIsLoading(false), 350);
-    return () => clearTimeout(t);
+
+    fetchProductsAction({
+      category: selectedCategory,
+      karat: selectedKarat,
+      occasion: selectedOccasion,
+      gender: selectedGender,
+      maxPrice: priceRange,
+      search: searchInput,
+      sort: sortBy,
+    })
+      .then((data) => {
+        if (isMounted) {
+          setProducts(data || []);
+          setIsLoading(false);
+        }
+      })
+      .catch((err) => {
+        console.error("Failed to load catalog products:", err);
+        if (isMounted) setIsLoading(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
   }, [selectedCategory, selectedKarat, selectedOccasion, selectedGender, priceRange, searchInput, sortBy]);
 
-  const filteredProducts = useMemo(() => {
-    let list = PRODUCTS.filter((p) => {
-      if (selectedCategory !== "All" && p.category !== selectedCategory) return false;
-      if (selectedKarat !== "All" && p.karat !== selectedKarat) return false;
-      if (selectedOccasion !== "All" && p.occasion !== selectedOccasion) return false;
-      if (selectedGender !== "All" && p.gender !== selectedGender) return false;
-      if (p.price > priceRange) return false;
-      if (searchInput) {
-        const q = searchInput.toLowerCase();
-        if (
-          !p.name.toLowerCase().includes(q) &&
-          !p.description.toLowerCase().includes(q) &&
-          !p.category.toLowerCase().includes(q) &&
-          !p.karat.toLowerCase().includes(q)
-        )
-          return false;
-      }
-      return true;
-    });
-
-    // Sort
-    switch (sortBy) {
-      case "price_asc":
-        list = [...list].sort((a, b) => a.price - b.price);
-        break;
-      case "price_desc":
-        list = [...list].sort((a, b) => b.price - a.price);
-        break;
-      case "newest":
-        list = [...list].sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
-        break;
-      case "featured":
-      default:
-        list = [...list].sort((a, b) => (b.isFeatured ? 1 : 0) - (a.isFeatured ? 1 : 0));
-        break;
-    }
-    return list;
-  }, [selectedCategory, selectedKarat, selectedOccasion, selectedGender, priceRange, searchInput, sortBy]);
+  const filteredProducts = products;
 
   const clearAllFilters = () => {
     setSelectedCategory("All");
@@ -97,6 +85,7 @@ export default function CatalogCatalog({
     selectedGender !== "All" ||
     priceRange < 600000;
 
+  // This helper only groups the filter controls and has no local state.
   const FilterSidebar = () => (
     <div className="space-y-0">
       {/* Header row */}
@@ -121,7 +110,7 @@ export default function CatalogCatalog({
       <div className="mb-5">
         <span className="text-[10px] font-bold text-[#0C1B33] tracking-[0.15em] uppercase block mb-3">Category</span>
         <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-0.5">
-          {categoriesList.map((cat) => (
+          {CATEGORIES.map((cat) => (
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
@@ -141,7 +130,7 @@ export default function CatalogCatalog({
       <div className="mb-5 pt-4 border-t border-[#C5A059]/10">
         <span className="text-[10px] font-bold text-[#0C1B33] tracking-[0.15em] uppercase block mb-3">Gold Purity</span>
         <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-0.5">
-          {karatList.map((k) => (
+          {KARATS.map((k) => (
             <button
               key={k}
               onClick={() => setSelectedKarat(k)}
@@ -161,7 +150,7 @@ export default function CatalogCatalog({
       <div className="mb-5 pt-4 border-t border-[#C5A059]/10">
         <span className="text-[10px] font-bold text-[#0C1B33] tracking-[0.15em] uppercase block mb-3">Occasion</span>
         <div className="flex flex-wrap gap-1.5 lg:flex-col lg:gap-0.5">
-          {occasionList.map((o) => (
+          {OCCASIONS.map((o) => (
             <button
               key={o}
               onClick={() => setSelectedOccasion(o)}
@@ -269,7 +258,7 @@ export default function CatalogCatalog({
                   </svg>
                 </button>
               </div>
-              <FilterSidebar />
+              {FilterSidebar()}
               <button
                 onClick={() => setMobileFiltersOpen(false)}
                 className="mt-6 w-full bg-[#0C1B33] text-white py-3.5 rounded-full text-xs font-bold tracking-widest uppercase cursor-pointer border-none hover:bg-[#C5A059] transition-colors"
@@ -284,7 +273,7 @@ export default function CatalogCatalog({
 
           {/* Desktop Sidebar */}
           <aside className="hidden lg:block w-56 shrink-0 bg-[#FAF6EE] border border-[#C5A059]/20 rounded-2xl p-5 self-start shadow-sm sticky top-24">
-            <FilterSidebar />
+            {FilterSidebar()}
           </aside>
 
           {/* Product Grid */}

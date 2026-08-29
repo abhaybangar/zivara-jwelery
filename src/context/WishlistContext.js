@@ -9,10 +9,13 @@ export function WishlistProvider({ children }) {
 
   // Hydrate from localStorage on mount
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem("zivara_wishlist");
-      if (stored) setWishlist(JSON.parse(stored));
-    } catch (_) {}
+    const timeout = setTimeout(() => {
+      try {
+        const stored = localStorage.getItem("zivara_wishlist");
+        if (stored) setWishlist(JSON.parse(stored));
+      } catch (_) {}
+    }, 0);
+    return () => clearTimeout(timeout);
   }, []);
 
   // Persist to localStorage on every change

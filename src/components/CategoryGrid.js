@@ -74,7 +74,7 @@ export default function CategoryGrid({ onSelectCategory }) {
                   {cat.name}
                 </h3>
                 <p className="text-xs text-charcoal/70 group-hover:text-gray-300 font-light italic transition-colors duration-500">
-                  "{cat.tagline}"
+                  &quot;{cat.tagline}&quot;
                 </p>
                 <div className="mt-4 inline-flex items-center text-xs font-semibold tracking-wider text-accent-gold uppercase group-hover:text-[#FAF6EE] transition-colors duration-500">
                   <span>Browse Designs</span>

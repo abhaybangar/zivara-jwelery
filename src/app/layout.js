@@ -28,6 +28,8 @@ export const metadata = {
   },
 };
 
+import AuthProvider from "@/components/providers/AuthProvider";
+
 export default function RootLayout({ children }) {
   return (
     <html
@@ -35,11 +37,13 @@ export default function RootLayout({ children }) {
       className={`${cormorant.variable} ${inter.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#faf6ee] text-[#171717] font-sans selection:bg-[#c5a059] selection:text-white">
-        <CartProvider>
-          <WishlistProvider>
-            {children}
-          </WishlistProvider>
-        </CartProvider>
+        <AuthProvider>
+          <CartProvider>
+            <WishlistProvider>
+              {children}
+            </WishlistProvider>
+          </CartProvider>
+        </AuthProvider>
       </body>
     </html>
   );

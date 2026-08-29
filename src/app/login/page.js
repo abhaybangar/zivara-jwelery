@@ -1,14 +1,21 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState, Suspense } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { signIn } from "next-auth/react";
+import { registerUserAction } from "@/actions/auth";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const callbackUrl = searchParams.get("callbackUrl") || "/";
+
   const [mode, setMode] = useState("login"); // "login" | "signup"
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [phone, setPhone] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -18,6 +25,7 @@ export default function LoginPage() {
     setName("");
     setEmail("");
     setPassword("");
+    setPhone("");
     setError("");
     setIsSubmitting(false);
     setIsSuccess(false);
@@ -28,7 +36,7 @@ export default function LoginPage() {
     setMode(m);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (mode === "signup" && !name.trim()) {
       setError("Please enter your full name.");
@@ -46,41 +54,50 @@ export default function LoginPage() {
     setError("");
     setIsSubmitting(true);
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsSuccess(true);
-
-      const displayName = mode === "signup" ? name : (email.split("@")[0].charAt(0).toUpperCase() + email.split("@")[0].slice(1));
-      const userPayload = { name: displayName, email };
-      localStorage.setItem("zivara_user", JSON.stringify(userPayload));
-
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("zivara-login"));
+    if (mode === "signup") {
+      const res = await registerUserAction({ name, email, password, phone });
+      if (!res.success) {
+        setIsSubmitting(false);
+        setError(res.error || "Registration failed.");
+        return;
       }
 
-      setTimeout(() => {
-        router.push("/");
-      }, 1600);
-    }, 1800);
+      // Auto login after registration
+      const loginRes = await signIn("credentials", {
+        redirect: false,
+        email,
+        password,
+      });
+
+      setIsSubmitting(false);
+
+      if (loginRes?.error) {
+        setError(loginRes.error);
+      } else {
+        setIsSuccess(true);
+        setTimeout(() => router.push(callbackUrl), 1500);
+      }
+    } else {
+      const loginRes = await signIn("credentials", {
+        redirect: false,
+        email,
+        password,
+      });
+
+      setIsSubmitting(false);
+
+      if (loginRes?.error) {
+        setError(loginRes.error || "Invalid email or password.");
+      } else {
+        setIsSuccess(true);
+        setTimeout(() => router.push(callbackUrl), 1500);
+      }
+    }
   };
 
   const handleSocialLogin = (provider) => {
-    const mockUsers = {
-      google: { name: "Arya Sharma", email: "arya.sharma@gmail.com" },
-      apple: { name: "Devendra Patil", email: "devendra@icloud.com" },
-    };
-    const u = mockUsers[provider];
     setIsSubmitting(true);
-
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setIsSuccess(true);
-      localStorage.setItem("zivara_user", JSON.stringify(u));
-      if (typeof window !== "undefined") {
-        window.dispatchEvent(new Event("zivara-login"));
-      }
-      setTimeout(() => router.push("/"), 1600);
-    }, 1400);
+    signIn(provider, { callbackUrl });
   };
 
   return (
@@ -102,21 +119,21 @@ export default function LoginPage() {
 
         {/* Logo */}
         <div className="relative z-10">
-          <a href="/" className="inline-flex flex-col">
+          <Link href="/" className="inline-flex flex-col">
             <span className="font-serif text-4xl tracking-[0.25em] font-semibold text-white hover:text-[#C5A059] transition-colors duration-500">
               ZIVARA
             </span>
             <span className="text-[9px] tracking-[0.5em] font-light text-[#C5A059] uppercase mt-1">
               Luxury Jewellery
             </span>
-          </a>
+          </Link>
         </div>
 
         {/* Central Quote */}
         <div className="relative z-10 flex-1 flex flex-col justify-center">
           <div className="h-px w-12 bg-[#C5A059] mb-8" />
           <blockquote className="font-serif text-3xl xl:text-4xl font-light text-white leading-snug mb-6 max-w-xs">
-            "Crafted for those who wear their story in gold."
+            &quot;Crafted for those who wear their story in gold.&quot;
           </blockquote>
           <p className="text-sm text-white/50 font-light tracking-wide">
             Access your exclusive designs, private bookings, and curated wishlist — all in one place.
@@ -143,14 +160,14 @@ export default function LoginPage() {
         <div className="w-full max-w-md relative z-10">
           {/* Mobile logo */}
           <div className="lg:hidden mb-8 flex flex-col items-center">
-            <a href="/" className="flex flex-col items-center group">
+            <Link href="/" className="flex flex-col items-center group">
               <span className="font-serif text-3xl tracking-[0.25em] font-semibold text-[#0C1B33] group-hover:text-[#C5A059] transition-colors duration-500">
                 ZIVARA
               </span>
               <span className="text-[9px] tracking-[0.5em] font-light text-[#C5A059] uppercase mt-1">
                 Luxury Jewellery
               </span>
-            </a>
+            </Link>
           </div>
 
           {/* Back link */}
@@ -385,12 +402,24 @@ export default function LoginPage() {
           )}
 
           <p className="text-[10px] text-gray-400 text-center mt-6">
-            By continuing, you agree to Zivara's{" "}
+            By continuing, you agree to Zivara&apos;s{" "}
             <span className="text-[#C5A059] cursor-pointer hover:underline">Privacy Policy</span> &{" "}
             <span className="text-[#C5A059] cursor-pointer hover:underline">Terms of Service</span>.
           </p>
         </div>
       </div>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={
+      <div className="min-h-screen bg-[#FAF6EE] flex items-center justify-center">
+        <div className="w-8 h-8 border-2 border-[#C5A059] border-t-transparent rounded-full animate-spin" />
+      </div>
+    }>
+      <LoginContent />
+    </Suspense>
   );
 }

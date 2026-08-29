@@ -2,13 +2,16 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
+import { useSession, signOut } from "next-auth/react";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { PRODUCTS } from "@/data/products";
 
 export default function Header() {
   const router = useRouter();
+  const { data: session } = useSession();
   const { cartCount } = useCart();
   const { wishlistCount } = useWishlist();
 
@@ -16,10 +19,14 @@ export default function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
-  const [user, setUser] = useState(null);
   const searchRef = useRef(null);
   const searchContainerRef = useRef(null);
+
+  const user = session?.user || null;
+
+  const handleLogout = () => {
+    signOut({ callbackUrl: "/" });
+  };
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 10);
@@ -28,59 +35,37 @@ export default function Header() {
   }, []);
 
   useEffect(() => {
-    const stored = localStorage.getItem("zivara_user");
-    if (stored) {
-      try { setUser(JSON.parse(stored)); } catch (_) {}
-    }
-    const onLogin = () => {
-      const s = localStorage.getItem("zivara_user");
-      if (s) { try { setUser(JSON.parse(s)); } catch (_) {} }
-    };
-    window.addEventListener("zivara-login", onLogin);
-    return () => window.removeEventListener("zivara-login", onLogin);
-  }, []);
-
-  useEffect(() => {
     if (searchOpen && searchRef.current) searchRef.current.focus();
   }, [searchOpen]);
 
-  // Live search filtering
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      return;
-    }
-    const q = searchQuery.toLowerCase();
-    const results = PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.karat.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
-    ).slice(0, 5);
-    setSearchResults(results);
-  }, [searchQuery]);
+  const searchResults = searchQuery.trim()
+    ? PRODUCTS.filter(
+        (p) => {
+          const q = searchQuery.toLowerCase();
+          return (
+            p.name.toLowerCase().includes(q) ||
+            p.category.toLowerCase().includes(q) ||
+            p.karat.toLowerCase().includes(q) ||
+            p.description.toLowerCase().includes(q)
+          );
+        }
+      ).slice(0, 5)
+    : [];
 
-  // Close search dropdown on outside click
+  /* Close the search dropdown when the user clicks outside it. */
   useEffect(() => {
     const handleClick = (e) => {
       if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
-        setSearchResults([]);
+        setSearchQuery("");
       }
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem("zivara_user");
-    setUser(null);
-  };
-
   const handleSearchClose = () => {
     setSearchOpen(false);
     setSearchQuery("");
-    setSearchResults([]);
   };
 
   const navLinks = [
@@ -124,14 +109,14 @@ export default function Header() {
             </button>
 
             {/* Logo */}
-            <a href="/" id="header-logo" className="flex flex-col items-center lg:items-start group">
+            <Link href="/" id="header-logo" className="flex flex-col items-center lg:items-start group">
               <span className="font-serif text-2xl lg:text-3xl tracking-[0.25em] font-semibold text-[#0C1B33] group-hover:text-[#C5A059] transition-colors duration-500">
                 ZIVARA
               </span>
               <span className="text-[8px] tracking-[0.45em] font-light text-[#C5A059] uppercase leading-none mt-0.5 hidden sm:block">
                 Luxury Jewellery
               </span>
-            </a>
+            </Link>
 
             {/* Desktop Nav */}
             <nav className="hidden lg:flex items-center space-x-7">

@@ -18,11 +18,14 @@ export default function WishlistPage() {
   const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    setHydrated(true);
-    const stored = localStorage.getItem("zivara_user");
-    if (stored) {
-      try { setUser(JSON.parse(stored)); } catch (_) {}
-    }
+    const timeout = setTimeout(() => {
+      setHydrated(true);
+      const stored = localStorage.getItem("zivara_user");
+      if (stored) {
+        try { setUser(JSON.parse(stored)); } catch (_) {}
+      }
+    }, 0);
+    return () => clearTimeout(timeout);
   }, []);
 
   const wishlistProducts = PRODUCTS.filter((p) => wishlist.includes(p.id));

@@ -21,10 +21,21 @@ export async function connectDB() {
   }
 
   if (!cached.promise) {
-    cached.promise = mongoose.connect(MONGODB_URI);
+    const opts = {
+      bufferCommands: false,
+      serverSelectionTimeoutMS: 5000,
+    };
+
+    cached.promise = mongoose
+      .connect(MONGODB_URI, opts)
+      .then((m) => m)
+      .catch((err) => {
+        cached.promise = null;
+        console.error("MongoDB connection failed:", err.message);
+        return null;
+      });
   }
 
   cached.conn = await cached.promise;
-
   return cached.conn;
 }
